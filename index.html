@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Vendas Q1 2025 - Minimalista</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.1/dist/chart.min.js"></script>
+    <style>
+        /* Estilos Minimalistas */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f7f6;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #1a4f94;
+            border-bottom: 2px solid #1a4f94;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        /* Área de Filtros */
+        .filters {
+            background-color: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .filters label, .filters select {
+            font-size: 14px;
+        }
+
+        .filters select {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            min-width: 150px;
+        }
+
+        /* Área de KPIs */
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .kpi-card {
+            background-color: #1a4f94; /* Cor primária para destaque */
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .kpi-card h3 {
+            margin: 0 0 5px 0;
+            font-size: 16px;
+            opacity: 0.8;
+        }
+
+        .kpi-card .value {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        /* Área de Gráficos */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr; /* Um gráfico maior à esquerda e um menor à direita */
+            gap: 20px;
+        }
+
+        .chart-box {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        
+        /* Ajuste para a linha de evolução temporal ficar mais larga */
+        .full-width {
+            grid-column: 1 / -1; /* Ocupa a largura total da grid */
+        }
+        
+        .chart-half {
+             display: grid;
+             grid-template-columns: 1fr 1fr;
+             gap: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🚀 Dashboard de Vendas (Q1 2025)</h1>
+
+    <!-- 1. FILTROS -->
+    <div class="filters">
+        <label for="filter-regiao">Filtrar por Região:</label>
+        <select id="filter-regiao" onchange="updateDashboard()">
+            <option value="">Todas as Regiões</option>
+            <!-- Opções serão preenchidas via JS -->
+        </select>
+
+        <label for="filter-vendedor">Filtrar por Vendedor:</label>
+        <select id="filter-vendedor" onchange="updateDashboard()">
+            <option value="">Todos os Vendedores</option>
+            <!-- Opções serão preenchidas via JS -->
+        </select>
+        
+        <button onclick="resetFilters()" style="padding: 8px 15px; border: none; background-color: #e8e8e8; border-radius: 4px; cursor: pointer;">Limpar Filtros</button>
+    </div>
+    
+    <!-- 2. KPIs PRINCIPAIS -->
+    <div class="kpis">
+        <div class="kpi-card">
+            <h3>Vendas Totais (€)</h3>
+            <div id="kpi-vendas-totais" class="value">0,00 €</div>
+        </div>
+        <div class="kpi-card">
+            <h3>Total de Unidades Vendidas</h3>
+            <div id="kpi-unidades-totais" class="value">0</div>
+        </div>
+        <div class="kpi-card">
+            <h3>Ticket Médio (€)</h3>
+            <div id="kpi-ticket-medio" class="value">0,00 €</div>
+        </div>
+    </div>
+    
+    <!-- 3. GRÁFICOS -->
+    <div class="charts-grid">
+        
+        <!-- Top Vendedores e Vendas por Região (Colunas 1 e 2) -->
+        <div class="chart-half">
+             <!-- Vendas por Região -->
+            <div class="chart-box">
+                <h2>Vendas por Região</h2>
+                <canvas id="chart-regiao"></canvas>
+            </div>
+            
+            <!-- Top Vendedores -->
+            <div class="chart-box">
+                <h2>Top Vendedores (Volume de Vendas)</h2>
+                <canvas id="chart-vendedores"></canvas>
+            </div>
+        </div>
+        
+        <!-- Performance por Produto (Circular/Doughnut) -->
+        <div class="chart-box">
+            <h2>Performance por Produto (Receita)</h2>
+            <canvas id="chart-produto"></canvas>
+        </div>
+        
+        <!-- Evolução Temporal (Linha - Full Width) -->
+        <div class="chart-box full-width">
+            <h2>Evolução de Vendas ao Longo do Tempo (Jan-Mar)</h2>
+            <canvas id="chart-evolucao"></canvas>
+        </div>
+        
+    </div>
+</div>
+
+<script>
+    // ------------------------------------------
+    // DADOS BRUTOS (Do arquivo carregado)
+    // ------------------------------------------
+    
+    // String CSV extraída do arquivo carregado
+    const csvDataString = `Data,Região,Vendedor,Produto,Unidades Vendidas,Preço Unitário (€),Total Venda (€)
+02/01/2025,Norte,João Silva,"Portátil Pro 15""",2,"1.200,00","2.400,00"
+05/01/2025,Lisboa,Ana Gomes,"Monitor 27""",5,"300,00","1.500,00"
+10/01/2025,Algarve,Pedro Costa,Teclado Mecânico,10,"150,00","1.500,00"
+15/01/2025,Norte,João Silva,Rato Ergonómico,8,"80,00","640,00"
+22/01/2025,Centro,Maria Neves,"Portátil Pro 13""",3,"1.000,00","3.000,00"
+05/02/2025,Lisboa,Ana Gomes,"Portátil Pro 15""",1,"1.200,00","1.200,00"
+12/02/2025,Algarve,Pedro Costa,"Monitor 24""",4,"200,00","800,00"
+18/02/2025,Centro,Maria Neves,Docking Station,6,"180,00","1.080,00"
+03/03/2025,Norte,João Silva,Headset Wireless,7,"120,00","840,00"
+15/03/2025,Lisboa,Ana Gomes,"Portátil Pro 13""",2,"1.000,00","2.000,00"`;
+
+    // Função para parsear CSV e converter valores PT (vírgula decimal) para Float JS (ponto decimal)
+    function parseCSV(csv) {
+        const lines = csv.trim().split('\n');
+        if (lines.length < 2) return [];
+
+        // Mapeamento das chaves de objeto para uso no JS. Mantemos 'Região' com acento.
+        const jsHeaders = ["Data", "Região", "Vendedor", "Produto", "UnidadesVendidas", "PrecoUnitario", "TotalVenda"];
+        const data = [];
+
+        for (let i = 1; i < lines.length; i++) {
+            if (!lines[i].trim()) continue;
+
+            // Divide a linha por vírgula, respeitando campos entre aspas (para os nomes dos produtos e valores)
+            const values = lines[i].match(/(".*?"|[^,]+)(?=\s*,|\s*$)/g).map(d => d.trim().replace(/^"|"$/g, ''));
+            const entry = {};
+
+            jsHeaders.forEach((jsKey, index) => {
+                let value = values[index];
+                
+                // Conversão de números com formato PT (€) para Float JS
+                if (jsKey === "PrecoUnitario" || jsKey === "TotalVenda") {
+                    // Remove € e espaços, remove ponto (separador de milhares) e substitui vírgula por ponto (decimal)
+                    value = parseFloat(String(value).replace('€', '').replace(/\./g, '').replace(',', '.'));
+                } else if (jsKey === "UnidadesVendidas") {
+                    value = parseInt(value);
+                }
+                
+                entry[jsKey] = value;
+            });
+
+            data.push(entry);
+        }
+        return data;
+    }
+
+    const rawData = parseCSV(csvDataString);
+    
+    // Mapeamento de cor primária para Chart.js
+    const PRIMARY_COLOR = '#1a4f94'; 
+    const LIGHT_COLOR = '#4a8dfa';
+    
+    // Instâncias dos gráficos
+    let chartRegiao, chartVendedores, chartProduto, chartEvolucao;
+
+    // ------------------------------------------
+    // FUNÇÕES DE PREPARAÇÃO DE DADOS
+    // ------------------------------------------
+
+    // Preenche os filtros dropdown com base nos dados
+    function populateFilters() {
+        const regioes = [...new Set(rawData.map(item => item.Região))].sort();
+        const vendedores = [...new Set(rawData.map(item => item.Vendedor))].sort();
+        
+        const filterRegiao = document.getElementById('filter-regiao');
+        regioes.forEach(regiao => {
+            filterRegiao.innerHTML += `<option value="${regiao}">${regiao}</option>`;
+        });
+        
+        const filterVendedor = document.getElementById('filter-vendedor');
+        vendedores.forEach(vendedor => {
+            filterVendedor.innerHTML += `<option value="${vendedor}">${vendedor}</option>`;
+        });
+    }
+    
+    // Função principal para filtrar dados
+    function filterData() {
+        const selectedRegiao = document.getElementById('filter-regiao').value;
+        const selectedVendedor = document.getElementById('filter-vendedor').value;
+
+        return rawData.filter(item => {
+            const matchRegiao = !selectedRegiao || item.Região === selectedRegiao;
+            const matchVendedor = !selectedVendedor || item.Vendedor === selectedVendedor;
+            return matchRegiao && matchVendedor;
+        });
+    }
+    
+    // ------------------------------------------
+    // CÁLCULO DE MÉTRICAS (KPIs)
+    // ------------------------------------------
+
+    function calculateKPIs(data) {
+        const vendasTotais = data.reduce((sum, item) => sum + item.TotalVenda, 0);
+        const unidadesTotais = data.reduce((sum, item) => sum + item.UnidadesVendidas, 0);
+        const numeroTransacoes = data.length;
+        
+        const ticketMedio = numeroTransacoes > 0 ? vendasTotais / numeroTransacoes : 0;
+        
+        // Atualizar o DOM com os KPIs
+        document.getElementById('kpi-vendas-totais').innerText = vendasTotais.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €';
+        document.getElementById('kpi-unidades-totais').innerText = unidadesTotais.toLocaleString('pt-PT');
+        document.getElementById('kpi-ticket-medio').innerText = ticketMedio.toFixed(2).replace('.', ',') + ' €';
+    }
+
+    // ------------------------------------------
+    // FUNÇÕES DE AGREGAÇÃO PARA GRÁFICOS
+    // ------------------------------------------
+    
+    // Agregação de Vendas por Região
+    function aggregateVendasPorRegiao(data) {
+        const aggregated = data.reduce((acc, item) => {
+            acc[item.Região] = (acc[item.Região] || 0) + item.TotalVenda;
+            return acc;
+        }, {});
+        return {
+            labels: Object.keys(aggregated),
+            datasets: [{
+                label: 'Vendas (€)',
+                data: Object.values(aggregated),
+                backgroundColor: LIGHT_COLOR,
+                borderColor: PRIMARY_COLOR,
+                borderWidth: 1
+            }]
+        };
+    }
+    
+    // Agregação de Top Vendedores (por Volume de Vendas)
+    function aggregateTopVendedores(data) {
+        const aggregated = data.reduce((acc, item) => {
+            acc[item.Vendedor] = (acc[item.Vendedor] || 0) + item.TotalVenda;
+            return acc;
+        }, {});
+        
+        const sorted = Object.entries(aggregated)
+            .sort(([, a], [, b]) => b - a); // Sort descending by sales volume
+            
+        return {
+            labels: sorted.map(([vendedor]) => vendedor),
+            datasets: [{
+                label: 'Volume de Vendas (€)',
+                data: sorted.map(([, vendas]) => vendas),
+                backgroundColor: sorted.map((_, index) => index === 0 ? PRIMARY_COLOR : LIGHT_COLOR), // Destaca o 1º
+                borderWidth: 1
+            }]
+        };
+    }
+    
+    // Agregação de Performance por Produto (Receita)
+    function aggregateVendasPorProduto(data) {
+        const aggregated = data.reduce((acc, item) => {
+            acc[item.Produto] = (acc[item.Produto] || 0) + item.TotalVenda;
+            return acc;
+        }, {});
+        
+        // Cores aleatórias e vibrantes para o gráfico circular
+        const productLabels = Object.keys(aggregated);
+        const colors = productLabels.map((_, i) => `hsl(${i * (360 / productLabels.length)}, 70%, 50%)`);
+        
+        return {
+            labels: productLabels,
+            datasets: [{
+                label: 'Receita (€)',
+                data: Object.values(aggregated),
+                backgroundColor: colors,
+                hoverOffset: 4
+            }]
+        };
+    }
+    
+    // Agregação de Evolução Temporal (Vendas por Mês)
+    function aggregateEvolucaoTemporal(data) {
+        const salesByMonth = { 'Jan': 0, 'Feb': 0, 'Mar': 0 };
+        const monthMap = { '01': 'Jan', '02': 'Feb', '03': 'Mar' };
+
+        data.forEach(item => {
+            // Assume-se que a data está no formato DD/MM/AAAA (ex: 02/01/2025)
+            const monthKey = item.Data.split('/')[1];
+            if (monthMap[monthKey]) {
+                salesByMonth[monthMap[monthKey]] += item.TotalVenda;
+            }
+        });
+
+        return {
+            labels: ['Jan', 'Feb', 'Mar'],
+            datasets: [{
+                label: 'Vendas (€)',
+                data: [salesByMonth.Jan, salesByMonth.Feb, salesByMonth.Mar],
+                fill: false,
+                borderColor: PRIMARY_COLOR,
+                tension: 0.1
+            }]
+        };
+    }
+
+    // ------------------------------------------
+    // FUNÇÕES DE RENDERIZAÇÃO DE GRÁFICOS
+    // ------------------------------------------
+    
+    function renderCharts(data) {
+        // Destruir gráficos existentes antes de criar novos para evitar vazamento de memória/conflitos
+        if (chartRegiao) chartRegiao.destroy();
+        if (chartVendedores) chartVendedores.destroy();
+        if (chartProduto) chartProduto.destroy();
+        if (chartEvolucao) chartEvolucao.destroy();
+        
+        // 1. Vendas por Região (Barras)
+        const dataRegiao = aggregateVendasPorRegiao(data);
+        const ctxRegiao = document.getElementById('chart-regiao').getContext('2d');
+        chartRegiao = new Chart(ctxRegiao, {
+            type: 'bar',
+            data: dataRegiao,
+            options: {
+                responsive: true,
+                scales: {
+                    y: { beginAtZero: true, ticks: { callback: (value) => value.toLocaleString('pt-PT') + ' €' } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+        
+        // 2. Top Vendedores (Barras)
+        const dataVendedores = aggregateTopVendedores(data);
+        const ctxVendedores = document.getElementById('chart-vendedores').getContext('2d');
+        chartVendedores = new Chart(ctxVendedores, {
+            type: 'bar',
+            data: dataVendedores,
+            options: {
+                responsive: true,
+                indexAxis: 'y', // Tornar o gráfico horizontal para ranking
+                scales: {
+                    x: { beginAtZero: true, ticks: { callback: (value) => value.toLocaleString('pt-PT') + ' €' } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+        
+        // 3. Performance por Produto (Rosca/Doughnut)
+        const dataProduto = aggregateVendasPorProduto(data);
+        const ctxProduto = document.getElementById('chart-produto').getContext('2d');
+        chartProduto = new Chart(ctxProduto, {
+            type: 'doughnut',
+            data: dataProduto,
+            options: {
+                responsive: true,
+                plugins: { 
+                    legend: { position: 'right' },
+                    tooltip: { callbacks: { label: (context) => context.label + ': ' + context.formattedValue + ' €' } }
+                }
+            }
+        });
+        
+        // 4. Evolução Temporal (Linha)
+        const dataEvolucao = aggregateEvolucaoTemporal(data);
+        const ctxEvolucao = document.getElementById('chart-evolucao').getContext('2d');
+        chartEvolucao = new Chart(ctxEvolucao, {
+            type: 'line',
+            data: dataEvolucao,
+            options: {
+                responsive: true,
+                scales: {
+                    y: { beginAtZero: true, ticks: { callback: (value) => value.toLocaleString('pt-PT') + ' €' } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
+    // ------------------------------------------
+    // FLUXO PRINCIPAL
+    // ------------------------------------------
+    
+    // Função para atualizar todo o dashboard
+    function updateDashboard() {
+        const filteredData = filterData();
+        calculateKPIs(filteredData);
+        renderCharts(filteredData);
+    }
+    
+    // Função para limpar e reverter os filtros para o estado inicial
+    function resetFilters() {
+        document.getElementById('filter-regiao').value = "";
+        document.getElementById('filter-vendedor').value = "";
+        updateDashboard();
+    }
+
+    // Inicialização ao carregar a página
+    window.onload = () => {
+        populateFilters();
+        updateDashboard(); // Renderiza com os dados completos inicialmente
+    };
+
+</script>
+
+</body>
+</html>
+
